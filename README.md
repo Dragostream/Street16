@@ -42,7 +42,7 @@ The **Street 16** milestone is set for HUB tier 2 (100 Concrete). Once it is unl
 
 1. Set up the [SML v3.12.1 Starter Project](https://github.com/satisfactorymodding/SatisfactoryModLoader/tree/v3.12.1) with [Unreal Engine CSS 5.6.1 and Wwise](https://docs.ficsit.app/satisfactory-modding/latest/Development/BeginnersGuide/dependencies.html).
 2. Put the `Street16` folder into the Starter Project's `Mods` folder, so that `Mods/Street16/Street16.uplugin` exists. Build the `FactoryEditor` target in `Win64 Development`.
-3. Run `Tools/import_into_unreal.py` with Python in the CSS editor opened on the Starter Project (**File → Execute Python Script**), or headless with `UnrealEditor-Cmd -ExecutePythonScript`. The script creates materials, meshes, Blueprints, recipes and the milestone.
+3. Run `Tools/import_into_unreal.py` with Python in the CSS editor opened on the Starter Project (**Tools → Execute Python Script**), or headless with `UnrealEditor-Cmd -ExecutePythonScript`. The script creates materials, meshes, Blueprints, recipes and the milestone.
 4. Package with [Alpakit](https://docs.ficsit.app/satisfactory-modding/latest/Development/BeginnersGuide/project_setup.html) for the Windows and WindowsServer targets.
 
 To change geometry, run `Tools/export_roads.py` in Blender 5.2 (`blender --background --python Tools/export_roads.py`): it writes the FBX meshes, prefab and adapter icons, textures and `Pieces.json`. The flexible road icons are drawn by `Tools/make_icons.py` (Python 3 with Pillow).
