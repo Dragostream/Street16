@@ -2,6 +2,7 @@
 
 #include "Components/SplineMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Buildables/FGBuildableFoundation.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -9,9 +10,14 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/Volume.h"
 #include "TimerManager.h"
+#include "FGBlueprintFunctionLibrary.h"
 #include "FGConstructDisqualifier.h"
+#include "FGFactoryColoringTypes.h"
+#include "FGGameState.h"
 #include "FGTimeSubsystem.h"
 #include "Net/UnrealNetwork.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogStreet16, Log, All);
 
 namespace
 {
@@ -26,8 +32,10 @@ namespace
     constexpr double MinimumRadius = 1600.0;       // raggio dell'asse; il bordo interno resta a 8 m come su Street 32
     constexpr double SnapRange = 1800.0;
 
-    constexpr double LampSpacing = 3200.0;
+    constexpr double LampSpacing = 3200.0;         // lampioni a cubi della 0.1.0 (a coppie)
+    constexpr double StreetLightSpacing = 4800.0;  // lampioni del gioco, alternati: uno ogni 48 m (scelta dell'utente)
     constexpr double LampOffset = 750.0;           // pali al centro dei bordi rialzati (7-8 m dall'asse)
+    constexpr double CurbHeight = 18.0;            // i bordi rialzati sono 18 cm sopra l'asfalto
     constexpr double PierSpacing = 4000.0;
     constexpr double PierColumnOffset = 300.0;     // distanza delle colonne dall'asse
     constexpr double PierCapLength = 9.0;          // traversa lunga 9 m (scala Y sul cubo da 1 m)
@@ -255,6 +263,93 @@ namespace
         }
     }
 
+    // Lampione del gioco (Street Light): forma letta dai limiti della mesh, perché la mesh vera c'è solo in partita
+    // (nel progetto starter è un cubo segnaposto). Il braccio è sull'asse orizzontale verso cui i limiti sono spostati.
+    struct FLampShape
+    {
+        FVector Arm = FVector::ZeroVector;  // direzione del braccio nella mesh; zero se la mesh è simmetrica
+        double Reach = 0.0;                 // dal palo alla punta del braccio
+        double Top = 1000.0;
+        double Bottom = 0.0;
+    };
+
+    FLampShape MeasureLamp(const UStaticMesh& Mesh)
+    {
+        FLampShape Shape;
+        const FBoxSphereBounds Bounds = Mesh.GetBounds();
+        const FVector Min = Bounds.Origin - Bounds.BoxExtent;
+        const FVector Max = Bounds.Origin + Bounds.BoxExtent;
+        Shape.Top = Max.Z;
+        Shape.Bottom = Min.Z;
+        const double X = Bounds.Origin.X;
+        const double Y = Bounds.Origin.Y;
+        if (FMath::Max(FMath::Abs(X), FMath::Abs(Y)) >= 30.0)
+        {
+            if (FMath::Abs(X) >= FMath::Abs(Y))
+            {
+                Shape.Arm = FVector(X > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
+                Shape.Reach = X > 0.0 ? Max.X : -Min.X;
+            }
+            else
+            {
+                Shape.Arm = FVector(0.0, Y > 0.0 ? 1.0 : -1.0, 0.0);
+                Shape.Reach = Y > 0.0 ? Max.Y : -Min.Y;
+            }
+        }
+        return Shape;
+    }
+
+    // Lampione con la base sul bordo rialzato (Curb, già all'altezza del bordo) e il braccio verso Inward.
+    // OutLight: punto della luce, 60 cm sotto la cima e 50 cm prima della punta del braccio.
+    FTransform PlaceLamp(const UStaticMesh& Mesh, const FVector& Curb, const FVector& Inward, FVector& OutLight)
+    {
+        const FLampShape Shape = MeasureLamp(Mesh);
+        static bool bLogged = false;
+        if (!bLogged)
+        {
+            bLogged = true;
+            UE_LOG(LogStreet16, Log, TEXT("Street 16: lampione %s alto %.0f cm (base %.0f), braccio %s lungo %.0f cm."),
+                *Mesh.GetName(), Shape.Top, Shape.Bottom, *Shape.Arm.ToCompactString(), Shape.Reach);
+        }
+        const FVector Foot = Curb - FVector(0.0, 0.0, Shape.Bottom);
+        const double InwardYaw = Inward.Rotation().Yaw;
+        FRotator Rotation(0.0, InwardYaw, 0.0);
+        OutLight = Foot + FVector(0.0, 0.0, Shape.Top - 60.0);
+        if (!Shape.Arm.IsZero())
+        {
+            Rotation = FRotator(0.0, FMath::UnwindDegrees(InwardYaw - Shape.Arm.Rotation().Yaw), 0.0);
+            OutLight += Inward * FMath::Max(0.0, Shape.Reach - 50.0);
+        }
+        return FTransform(Rotation, Foot);
+    }
+
+    // I lampioni del gioco tengono il loro materiale: componenti a parte rispetto agli arredi a cubi.
+    void AddLampMesh(AActor& Owner, UStaticMesh* Mesh, bool bPreview, FStreet16RoadFurniture& Furniture, int32& Index,
+        const FTransform& Transform)
+    {
+        if (Index == Furniture.Lamps.Num())
+        {
+            UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(&Owner);
+            Owner.AddInstanceComponent(Component);
+            Component->SetupAttachment(Owner.GetRootComponent());
+            Component->SetMobility(EComponentMobility::Movable);
+            Component->SetGenerateOverlapEvents(false);
+            Component->SetCollisionProfileName(bPreview ? TEXT("NoCollision") : TEXT("BlockAll"));
+            Component->SetRenderCustomDepth(bPreview);
+            Furniture.Lamps.Add(Component);
+        }
+        UStaticMeshComponent* Component = Furniture.Lamps[Index++];
+        if (Component->GetStaticMesh() != Mesh)
+        {
+            Component->SetStaticMesh(Mesh);
+        }
+        Component->SetRelativeTransform(Transform);
+        if (!Component->IsRegistered())
+        {
+            Component->RegisterComponent();
+        }
+    }
+
     void AddLampLight(AActor& Owner, FStreet16RoadFurniture& Furniture, int32& Index, const FVector& Position)
     {
         if (Owner.GetNetMode() == NM_DedicatedServer)
@@ -405,9 +500,42 @@ void AStreet16Flexible::EndPlay(const EEndPlayReason::Type Reason)
 
 void AStreet16Flexible::OnDayStateChanged(bool bIsDay)
 {
+    ApplyLampLights(!bIsDay);
+}
+
+void AStreet16Flexible::ApplyLampLights(bool bLightsOn)
+{
     for (UPointLightComponent* Light : Furniture.Lights)
     {
-        Light->SetVisibility(!bIsDay);
+        Light->SetVisibility(bLightsOn);
+    }
+    if (Furniture.Lamps.IsEmpty())
+    {
+        return;
+    }
+    // Colori del gioco e lampada: i materiali del gioco leggono i dati personalizzati della primitiva, e l'indice
+    // "ha corrente" accende la lampada. Come Street Rail 0.2.1.
+    FFactoryCustomizationData Data = GetCustomizationData_Native();
+    if (!Data.IsInitialized())
+    {
+        if (AFGGameState* GameState = GetWorld() ? GetWorld()->GetGameState<AFGGameState>() : nullptr)
+        {
+            Data.Initialize(GameState);
+        }
+    }
+    if (Data.IsInitialized())
+    {
+        Data.HasPower = bLightsOn ? 1 : 0;
+        Data.UpdateHasPowerData();
+    }
+    for (UStaticMeshComponent* Lamp : Furniture.Lamps)
+    {
+        if (Data.IsInitialized())
+        {
+            UFGBlueprintFunctionLibrary::ApplyCustomizationPrimitiveDataToComponent(Lamp, Data);
+        }
+        Lamp->SetCustomPrimitiveDataFloat(static_cast<int32>(BuildableColorConstants::EColorDataIndices::CDI_HasPower),
+            bLightsOn ? 1.0f : 0.0f);
     }
 }
 
@@ -458,12 +586,10 @@ void AStreet16Flexible::RebuildRoute()
     }
     UpdatePieces(*this, GetSection(Route.ThicknessIndex), AsphaltOverride, Route, false, Pieces);
     UpdateFurniture(*this, Route, false, Furniture);
-    if (!Furniture.Lights.IsEmpty())
+    if (bHasLamps && GetNetMode() != NM_DedicatedServer)
     {
-        if (const AFGTimeOfDaySubsystem* Time = AFGTimeOfDaySubsystem::Get(this))
-        {
-            OnDayStateChanged(!Time->IsNight());
-        }
+        const AFGTimeOfDaySubsystem* Time = AFGTimeOfDaySubsystem::Get(this);
+        ApplyLampLights(Time && Time->IsNight());
     }
 }
 
@@ -476,12 +602,42 @@ void AStreet16Flexible::UpdateFurniture(AActor& TargetActor, const FStreet16Rout
     FStreet16RoadFurniture& Objects) const
 {
     int32 MeshIndex = 0;
+    int32 LampIndex = 0;
     int32 LightIndex = 0;
+    if (CurrentRoute.IsValid() && bHasLamps && LampMesh)
+    {
+        // Dalla 0.1.1 il lampione del gioco (Street Light), alternato sui due bordi rialzati e uno ogni 48 m al
+        // massimo (con 32 m l'utente li trovava troppo fitti): il braccio da 7 m arriva sopra il centro della
+        // corsia, quindi due lampioni affiancati si toccherebbero. Come i lampioni di Street Rail.
+        const TArray<FFurnitureFrame> Frames = FurnitureFrames(CurrentRoute, StreetLightSpacing);
+        // L'alternanza segue una direzione fissa del mondo, non il verso di posa: due strade affiancate posate in
+        // versi opposti hanno così lo stesso schema e non mettono due lampioni nello stesso punto del bordo in
+        // comune (il retro del lampione sporge 2 m oltre il palo). Riferimento a 7 gradi dall'asse X, perché le
+        // strade sulla griglia delle fondazioni non gli siano mai perpendicolari.
+        const FVector Reference(FMath::Cos(FMath::DegreesToRadians(7.0)), FMath::Sin(FMath::DegreesToRadians(7.0)), 0.0);
+        const FVector Chord = TargetActor.GetActorTransform().TransformVectorNoScale(CurrentRoute.End).GetSafeNormal2D();
+        const bool bReversed = FVector::DotProduct(Chord, Reference) < 0.0;
+        for (int32 Index = 0; Index < Frames.Num(); ++Index)
+        {
+            const FFurnitureFrame& Frame = Frames[Index];
+            const int32 Station = bReversed ? Frames.Num() - 1 - Index : Index;
+            const double Side = (Station % 2 == 0 ? 1.0 : -1.0) * (bReversed ? -1.0 : 1.0);
+            const FVector Curb = Frame.Center + Frame.Right * (Side * LampOffset) + FVector(0.0, 0.0, CurbHeight);
+            FVector LightAt;
+            AddLampMesh(TargetActor, LampMesh, bPreview, Objects, LampIndex,
+                PlaceLamp(*LampMesh, Curb, Frame.Right * -Side, LightAt));
+            if (!bPreview)
+            {
+                AddLampLight(TargetActor, Objects, LightIndex, LightAt);
+            }
+        }
+    }
     if (FurnitureMesh && (bHasLamps || bHasPiers) && CurrentRoute.IsValid())
     {
         // Lampioni e piloni hanno passi diversi: ognuno ha i suoi punti lungo il tratto. Gli indici dei
         // piloni restano quelli di MeasurePierGround (stesso passo), anche quando ci sono i lampioni.
-        if (bHasLamps)
+        // Lampioni a cubi della 0.1.0 solo se manca la mesh del lampione del gioco.
+        if (bHasLamps && !LampMesh)
         {
             for (const FFurnitureFrame& Frame : FurnitureFrames(CurrentRoute, LampSpacing))
             {
@@ -572,6 +728,10 @@ void AStreet16Flexible::UpdateFurniture(AActor& TargetActor, const FStreet16Rout
     while (Objects.Meshes.Num() > MeshIndex)
     {
         Objects.Meshes.Pop()->DestroyComponent();
+    }
+    while (Objects.Lamps.Num() > LampIndex)
+    {
+        Objects.Lamps.Pop()->DestroyComponent();
     }
     while (Objects.Lights.Num() > LightIndex)
     {
@@ -1157,6 +1317,10 @@ void AStreet16FlexibleHologram::SetMaterialState(EHologramMaterialState State)
         Piece->SetCustomDepthStencilValue(GetStencilForHologramMaterialState(State));
     }
     for (UStaticMeshComponent* Component : Furniture.Meshes)
+    {
+        Component->SetCustomDepthStencilValue(GetStencilForHologramMaterialState(State));
+    }
+    for (UStaticMeshComponent* Component : Furniture.Lamps)
     {
         Component->SetCustomDepthStencilValue(GetStencilForHologramMaterialState(State));
     }

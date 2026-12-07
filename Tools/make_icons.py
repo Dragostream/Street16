@@ -1,7 +1,8 @@
 """Draw the build-menu icons of the Street 16 flexible road variants (Python 3 + Pillow).
 
 One icon per asphalt and accessory combination: the deck is textured with the asphalt it uses,
-lamp posts stand on the curbs and piers carry the deck down to a plinth. Run it from any folder:
+the game's street lights stand on alternate curbs with the arm over the lane (from 0.1.1) and piers carry
+the deck down to a plinth. Run it from any folder:
     python Tools/make_icons.py
 """
 
@@ -30,8 +31,9 @@ LENGTH, WIDTH = 36.0, 9.0      # unità dell'icona, non metri (Street 32: 36 × 
 DECK = 2.0
 CURB_WIDTH, CURB_HEIGHT = 1.1, 0.5
 PIER_HEIGHT = 11.0
-LAMP_HEIGHT = 9.0
-LAMP_ARM = 2.0
+LAMP_HEIGHT = 6.5                           # lampione del gioco (Street Light): 10,86 m su 16 m di larghezza
+LAMP_ARM = WIDTH / 2 - CURB_WIDTH / 2       # il braccio da 7 m arriva sopra l'asse della corsia
+LAMP_BACK = 1.1                             # dietro al palo sporge 2 m
 
 
 def shade(color, factor):
@@ -149,17 +151,19 @@ def variant_icon(asphalt, lamps, piers, size=128):
                 scene.box(x - 1.6, x + 1.6, y - 1.6, y + 1.6, 0.0, 0.7, CONCRETE)
                 scene.box(x - 0.9, x + 0.9, y - 0.9, y + 0.9, 0.7, bottom - 1.0, shade(CONCRETE, 0.92))
     if lamps:
-        for x in (-LENGTH * 0.25, LENGTH * 0.25):
-            for side in (-1, 1):
-                y = side * (WIDTH / 2 - CURB_WIDTH / 2)
-                base = top + CURB_HEIGHT
-                scene.box(x - 0.4, x + 0.4, y - 0.4, y + 0.4, base, base + LAMP_HEIGHT, METAL)
-                arm_end = y - side * LAMP_ARM
-                scene.box(x - 0.22, x + 0.22, min(y, arm_end), max(y, arm_end),
-                          base + LAMP_HEIGHT - 0.35, base + LAMP_HEIGHT, METAL)
-                scene.box(x - 0.55, x + 0.55, arm_end - 0.7, arm_end + 0.7,
-                          base + LAMP_HEIGHT - 0.6, base + LAMP_HEIGHT - 0.1, shade(METAL, 0.8))
-                scene.glow(x, arm_end, base + LAMP_HEIGHT - 0.6)
+        # Un lampione per punto, alternato sui due bordi, come AStreet16Flexible dalla 0.1.1.
+        for index, x in enumerate((-LENGTH * 0.25, LENGTH * 0.25)):
+            side = 1 if index % 2 == 0 else -1
+            y = side * (WIDTH / 2 - CURB_WIDTH / 2)
+            base = top + CURB_HEIGHT
+            scene.box(x - 0.35, x + 0.35, y - 0.35, y + 0.35, base, base + LAMP_HEIGHT, METAL)
+            arm_end = y - side * LAMP_ARM
+            back = y + side * LAMP_BACK
+            scene.box(x - 0.2, x + 0.2, min(back, arm_end), max(back, arm_end),
+                      base + LAMP_HEIGHT - 0.3, base + LAMP_HEIGHT, METAL)
+            scene.box(x - 0.5, x + 0.5, arm_end - 0.7, arm_end + 0.7,
+                      base + LAMP_HEIGHT - 0.55, base + LAMP_HEIGHT - 0.1, shade(METAL, 0.8))
+            scene.glow(x, arm_end, base + LAMP_HEIGHT - 0.55)
     return scene.render(size)
 
 

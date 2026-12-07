@@ -7,7 +7,7 @@ Source of **Street 16**, an original Satisfactory mod that adds a modular 16 m i
 - Install: through Satisfactory Mod Manager / [ficsit.app](https://ficsit.app/mod/Street16)
 - Street 32 is **not** required. Install it too if you want to use the adapters.
 
-![Flexible road with lamps and pillars](images/street16-pillars.jpg)
+![Flexible road with the game's street lights and pillars](images/street16-lamps-pillars.jpg)
 
 ## Pieces
 
@@ -26,7 +26,7 @@ The **Street 16** milestone is set for HUB tier 2 (100 Concrete). Once it is unl
 
 **Flexible Roads**: twelve spline roads, three asphalts (**Fine**, **Coarse**, **Light**), each one plain, with **lamps**, with **pillars**, or with **lamps and pillars**. Placement takes four clicks, like conveyor poles: click the start on the ground, a foundation or the end of a Street 16 road (or the narrow end of an adapter); raise it by moving your aim up (0–300 m above the clicked point, in 1 m steps) and click; click the end; raise it the same way and click to build. On road ends the height is already given and that step is skipped. The mouse wheel rotates the start before the end is chosen and the exit afterwards; the cancel key steps back. Each placement needs at least 8 m horizontally and allows up to 1 km between the ends, a 16 m minimum centre radius and a 40 % maximum grade at the steepest point. The build mode picks the deck thickness: **1, 2 or 4 m**.
 
-- **Lamps**: in pairs on both curbs, every 32 m or less, on 9.5 m posts. They light up only at night.
+- **Lamps**: the game's own street lights, on alternate curbs, one every 48 m or less, with the arm over the lane. They light up only at night. The back of each lamp sticks out about 1.5 m past the curb, 7 to 10 m above the road: leave that room next to walls or a road alongside.
 - **Pillars**: every 40 m or less. The columns **reach down to the ground** (up to 600 m) and stand on a plinth. The ground is measured when the road is placed and saved with it, so the server and every player see the same columns.
 
 **Street 32 Adapters**: twelve flat pieces between a Street 32 end (two 15 m lanes) and a Street 16 end, with smooth curbs that meet both roads without steps:
@@ -57,6 +57,6 @@ To change geometry, run `Tools/export_roads.py` in Blender 5.2 (`blender --backg
 | `Tools/export_roads.py` | Blender 5.2 script: meshes, prefab and adapter icons, textures and metadata |
 | `Tools/make_icons.py` | Python + Pillow script that draws the flexible road icons |
 | `Tools/import_into_unreal.py` | Unreal editor script that builds materials, meshes, Blueprints, recipes and the milestone |
-| `images` | Renders for the mod page, made in Blender with the mod's own meshes and textures (the adapter renders also use Street 32's) |
+| `images` | Renders for the mod page, made in Blender with the mod's own meshes and textures and the game's own street light model (the adapter renders also use Street 32's) |
 
 Street 16 shares its design and much of its code with Street 32 by the same author, with its own class names so the two mods can be installed together. The code, build scripts and texts were written with the help of AI coding assistants, under the author's direction and testing in game.

@@ -193,7 +193,8 @@ ASPHALT_DETAILS = {
     "Coarse": "Dark grey asphalt with a coarser grain.",
     "Light": "Light grey asphalt that stands out next to the dark ones.",
 }
-LAMP_DETAILS = "9.5 m lamp posts in pairs on both curbs, every 32 m or less. They light up at night."
+LAMP_DETAILS = ("The game's street lights on alternate curbs, one every 48 m or less, with the arm over the lane. "
+                "They light up at night.")
 PIER_DETAILS = ("Pillars under the road every 40 m or less. The columns reach down to the ground, "
                 "up to 600 m, and stand on a plinth.")
 
@@ -289,6 +290,10 @@ def main():
     variant_hologram = write_blueprint(f"{MOUNT}/Build/Holo_{PREFIX}_Flexible", native(f"{PREFIX}FlexibleHologram"),
                                        m_default_build_mode=modes[0])
     furniture_mesh = required(ASSETS.load_asset("/Engine/BasicShapes/Cube"), "Mesh arredi assente")
+    # Lampioni: dalla 0.1.1 la mesh del lampione del gioco (Street Light), come Street Rail 0.2.1. Nel progetto
+    # starter è un cubo segnaposto; in partita è il lampione vero, misurato dal codice con i suoi limiti.
+    street_light = required(unreal.load_asset("/Game/FactoryGame/Buildable/Factory/StreetLight/Mesh/StreetLight_static"),
+                            "Risorsa del gioco assente: StreetLight_static")
     for part, label, style, lamps, piers, cost in FLEXIBLE_VARIANTS:
         details = [ASPHALT_DETAILS[style]] + [LAMP_DETAILS] * lamps + [PIER_DETAILS] * piers
         description = " ".join(details + [
@@ -302,6 +307,7 @@ def main():
                   thickness_modes=modes, thickness_sections=[section_meshes[f"FlexSection{n}"] for n in (1, 2, 4)],
                   asphalt_override=asphalt_types[style], furniture_mesh=furniture_mesh if lamps or piers else None,
                   furniture_material=surfaces["Shoulder"] if lamps or piers else None,
+                  lamp_mesh=street_light if lamps else None,
                   has_lamps=lamps, has_piers=piers)
 
     brush = unreal.SlateBrush(resource_object=required(title_icon, "Icona HUB assente"),

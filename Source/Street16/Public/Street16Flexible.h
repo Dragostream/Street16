@@ -15,6 +15,10 @@ struct FStreet16RoadFurniture
     UPROPERTY(Transient)
     TArray<TObjectPtr<UStaticMeshComponent>> Meshes;
 
+    // Lampioni del gioco (LampMesh): componenti separati dagli arredi a cubi, che hanno un altro materiale.
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UStaticMeshComponent>> Lamps;
+
     UPROPERTY(Transient)
     TArray<TObjectPtr<UPointLightComponent>> Lights;
 };
@@ -68,6 +72,9 @@ private:
     UFUNCTION()
     void OnDayStateChanged(bool bIsDay);
 
+    // Di notte luci accese e lampade dei lampioni del gioco accese (dati di personalizzazione), di giorno spente.
+    void ApplyLampLights(bool bLightsOn);
+
     UPROPERTY(EditDefaultsOnly, Category="Street 16")
     TObjectPtr<UStaticMesh> SplineSection;
 
@@ -85,6 +92,10 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category="Street 16")
     TObjectPtr<UMaterialInterface> FurnitureMaterial;
+
+    // Lampione del gioco (Street Light, StreetLight_static). Se manca, lampioni a cubi come nella 0.1.0.
+    UPROPERTY(EditDefaultsOnly, Category="Street 16")
+    TObjectPtr<UStaticMesh> LampMesh;
 
     UPROPERTY(EditDefaultsOnly, Category="Street 16")
     bool bHasLamps = false;
