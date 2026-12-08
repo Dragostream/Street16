@@ -54,6 +54,8 @@ To change geometry, run `Tools/export_roads.py` in Blender 5.2 (`blender --backg
 | `Street16.uplugin` | Plugin manifest |
 | `Source/Street16` | C++ module: fixed pieces and adapters, flexible road placement, lamps, pillars, recipe unlocks, snapping to Street 32 ends |
 | `Art` | FBX meshes, icons, textures and `Pieces.json` |
+| `Resources/Icon128.png` | Mod icon shown in the game's Mods menu (the mod page logo at 128 px) |
+| `Config/PluginSettings.ini` | Staging setting that puts `Resources` into the packaged mod |
 | `Tools/export_roads.py` | Blender 5.2 script: meshes, prefab and adapter icons, textures and metadata |
 | `Tools/make_icons.py` | Python + Pillow script that draws the flexible road icons |
 | `Tools/import_into_unreal.py` | Unreal editor script that builds materials, meshes, Blueprints, recipes and the milestone |

@@ -1,8 +1,8 @@
 {
   "FileVersion": 3,
   "Version": 0,
-  "VersionName": "0.1.1",
-  "SemVersion": "0.1.1",
+  "VersionName": "0.1.2",
+  "SemVersion": "0.1.2",
   "GameVersion": ">=523335",
   "FriendlyName": "Street 16",
   "Description": "Modular one-lane industrial road, two foundations wide, with raised curbs, flexible roads with lamps and pillars, and adapters to Street 32.",
